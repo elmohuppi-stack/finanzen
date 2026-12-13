@@ -47,6 +47,8 @@ interface DashboardResponse {
     direction: string
     category_id: number | null
     category_name: string | null
+    parent_category_id: number | null
+    parent_category_name: string | null
     counterparty_name: string | null
     description: string | null
     account_name: string | null
@@ -79,9 +81,19 @@ type CategoryDirection = 'income' | 'expense'
 type CategoryTotalEntry = {
   key: string
   label: string
+  id: number | null
   total: number
   count: number
   type: CategoryDirection
+}
+
+// Unterkategorien werden in der Übersicht unter ihrer Hauptkategorie zusammengefasst.
+function groupLabel(transaction: TransactionItem): string {
+  return transaction.parent_category_name || transaction.category_name || 'Unkategorisiert'
+}
+
+function groupId(transaction: TransactionItem): number | null {
+  return transaction.parent_category_id ?? transaction.category_id ?? null
 }
 
 const authStore = useAuthStore()
@@ -205,9 +217,16 @@ function buildCategoryTotals(type: CategoryDirection) {
       continue
     }
 
-    const label = transaction.category_name || 'Unkategorisiert'
+    const label = groupLabel(transaction)
     const key = `${type}:${label}`
-    const entry = totals.get(key) ?? { key, label, total: 0, count: 0, type }
+    const entry = totals.get(key) ?? {
+      key,
+      label,
+      id: groupId(transaction),
+      total: 0,
+      count: 0,
+      type,
+    }
     entry.total += Math.abs(amount)
     entry.count += 1
     totals.set(key, entry)
@@ -252,7 +271,7 @@ const selectedCategoryTransactions = computed(() => {
   return (dashboard.value?.transactions ?? [])
     .filter((transaction) => {
       const amount = Number(transaction.cashflow_amount ?? transaction.amount)
-      const label = transaction.category_name || 'Unkategorisiert'
+      const label = groupLabel(transaction)
 
       return (
         label === entry.label &&
@@ -997,6 +1016,13 @@ watch(
                   }}
                 </p>
                 <h3>{{ selectedCategoryEntry?.label || 'Kategorie auswählen' }}</h3>
+                <RouterLink
+                  v-if="selectedCategoryEntry?.id"
+                  class="drilldown-link"
+                  :to="{ name: 'category-drilldown', params: { categoryId: selectedCategoryEntry.id } }"
+                >
+                  Jahres- und Unterkategorien-Übersicht →
+                </RouterLink>
               </div>
               <strong
                 v-if="selectedCategoryEntry"
@@ -1671,6 +1697,19 @@ select {
 .detail-sort .filter-button {
   padding: 0.4rem 0.7rem;
   font-size: 0.85rem;
+}
+
+.drilldown-link {
+  display: inline-block;
+  margin-top: 0.35rem;
+  color: var(--color-accent-strong);
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.drilldown-link:hover {
+  text-decoration: underline;
 }
 
 .transaction-category-chip {

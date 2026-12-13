@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\CategoryAnalysisController;
 use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\CategoryRuleController;
 use App\Http\Controllers\Api\DashboardController;
@@ -25,6 +26,9 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('/me', [AuthController::class, 'me']);
     Route::get('/dashboard', [DashboardController::class, 'index']);
     Route::get('/dashboard/balance-history', [DashboardHistoryController::class, 'index']);
+    Route::get('/analysis/categories/{categoryId}', [CategoryAnalysisController::class, 'show']);
+    Route::get('/analysis/categories/{categoryId}/transactions', [CategoryAnalysisController::class, 'transactions']);
+    Route::get('/analysis/categories/{categoryId}/export', [CategoryAnalysisController::class, 'export']);
     Route::get('/imports', [ImportController::class, 'index']);
     Route::post('/logout', [AuthController::class, 'logout']);
 

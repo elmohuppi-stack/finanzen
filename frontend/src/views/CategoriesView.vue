@@ -14,6 +14,7 @@ type PreviewMode = 'matches' | 'all' | 'uncategorized'
 interface CategoryItem {
   id: number
   name: string
+  parent_id: number | null
   category_type: string
   color: string | null
   is_system: boolean
@@ -90,6 +91,16 @@ interface SuggestionItem {
 
 const authStore = useAuthStore()
 const categories = ref<CategoryItem[]>([])
+
+// Unterkategorien gibt es nur eine Ebene tief: Als Oberkategorie kommen nur Hauptkategorien des gleichen Typs in Frage.
+const parentCategoryOptions = computed(() =>
+  categories.value.filter(
+    (category) =>
+      category.parent_id === null &&
+      category.id !== editingCategoryId.value &&
+      category.category_type === categoryForm.value.category_type,
+  ),
+)
 const rules = ref<CategoryRuleItem[]>([])
 const previewTransactions = ref<PreviewTransactionItem[]>([])
 const allTransactions = ref<PreviewTransactionItem[]>([])
@@ -152,10 +163,12 @@ const categoryForm = ref<{
   name: string
   category_type: string
   color: string
+  parent_id: string
 }>({
   name: '',
   category_type: 'expense',
   color: '',
+  parent_id: '',
 })
 
 const form = ref<{
@@ -394,6 +407,7 @@ function resetCategoryForm() {
     name: '',
     category_type: 'expense',
     color: '',
+    parent_id: '',
   }
 }
 
@@ -458,6 +472,7 @@ function startEditCategory(category: CategoryItem) {
     name: category.name,
     category_type: category.category_type,
     color: category.color ?? '',
+    parent_id: category.parent_id ? String(category.parent_id) : '',
   }
 
   successMessage.value = ''
@@ -736,6 +751,7 @@ async function saveCategory() {
       name: categoryForm.value.name.trim(),
       category_type: categoryForm.value.category_type,
       color: categoryForm.value.color.trim() || null,
+      parent_id: categoryForm.value.parent_id ? Number(categoryForm.value.parent_id) : null,
     }
 
     const isEditing = editingCategoryId.value !== null
@@ -1252,6 +1268,20 @@ watch(
                 <label>
                   <span>Farbe optional</span>
                   <input v-model="categoryForm.color" type="text" placeholder="#f97316" />
+                </label>
+
+                <label>
+                  <span>Oberkategorie optional</span>
+                  <select v-model="categoryForm.parent_id">
+                    <option value="">Keine (Hauptkategorie)</option>
+                    <option
+                      v-for="parent in parentCategoryOptions"
+                      :key="parent.id"
+                      :value="String(parent.id)"
+                    >
+                      {{ parent.name }}
+                    </option>
+                  </select>
                 </label>
 
                 <div class="form-actions">

@@ -9,6 +9,7 @@ use App\Models\FinanceImport;
 use App\Models\Transaction;
 use App\Models\TransactionSplit;
 use App\Services\DashboardCacheService;
+use App\Support\TransactionCashflow;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -214,7 +215,7 @@ class DashboardController extends Controller
 
         $transactionDataQuery = $this->applyDateWindowToQuery(
             (clone $listTransactionQuery)
-                ->with(['account:id,name', 'splits.category:id,name,color,category_type', 'splits.categoryRule:id,name'])
+                ->with(['account:id,name', 'splits.category:id,name,color,category_type,parent_id', 'splits.category.parent:id,name', 'splits.categoryRule:id,name'])
                 ->orderByDesc('booking_date')
                 ->orderByDesc('id'),
             $selectedView,
@@ -265,6 +266,8 @@ class DashboardController extends Controller
                     'category_id' => $primarySplit?->category_id,
                     'category_name' => $primarySplit?->category?->name,
                     'category_color' => $primarySplit?->category?->color,
+                    'parent_category_id' => $primarySplit?->category?->parent_id,
+                    'parent_category_name' => $primarySplit?->category?->parent?->name,
                     'category_source' => data_get($primarySplit?->metadata, 'source'),
                     'category_rule_id' => $primarySplit?->category_rule_id,
                     'category_rule_name' => $primarySplit?->categoryRule?->name,
@@ -312,6 +315,7 @@ class DashboardController extends Controller
                 'id' => $category->id,
                 'name' => $category->name,
                 'category_type' => $category->category_type,
+                'parent_id' => $category->parent_id,
                 'color' => $category->color,
                 'is_system' => $category->is_system,
             ])
@@ -542,18 +546,7 @@ class DashboardController extends Controller
 
     private function calculateCashflowAmount(Transaction $transaction): float
     {
-        if ($transaction->is_hidden_from_cashflow) {
-            return 0.0;
-        }
-
-        $amount = (float) $transaction->amount;
-        $cashWithdrawalAmount = $this->extractCashWithdrawalAmount($transaction);
-
-        if ($cashWithdrawalAmount > 0 && $amount < 0 && abs($amount) > $cashWithdrawalAmount) {
-            return $amount + $cashWithdrawalAmount;
-        }
-
-        return $amount;
+        return TransactionCashflow::amountFor($transaction);
     }
 
     private function formatCashWithdrawalAmount(Transaction $transaction): ?string
@@ -567,21 +560,7 @@ class DashboardController extends Controller
 
     private function extractCashWithdrawalAmount(Transaction $transaction): float
     {
-        $metadataAmount = data_get($transaction->metadata, 'cash_withdrawal_amount');
-
-        if (is_numeric($metadataAmount)) {
-            return round((float) $metadataAmount, 2);
-        }
-
-        $description = (string) ($transaction->description ?? '');
-
-        if (preg_match('/bargeldausz(?:ahlung)?\.?\s*([0-9]{1,3}(?:\.[0-9]{3})*,[0-9]{2}|[0-9]+,[0-9]{2}|[0-9]+)/iu', $description, $matches) !== 1) {
-            return 0.0;
-        }
-
-        $normalized = str_replace(['.', ','], ['', '.'], $matches[1]);
-
-        return is_numeric($normalized) ? round((float) $normalized, 2) : 0.0;
+        return TransactionCashflow::cashWithdrawalAmount($transaction);
     }
 
     private function buildMonthlyBalances($accountModels, $balanceTransactions, int $year)

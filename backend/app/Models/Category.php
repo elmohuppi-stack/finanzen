@@ -10,6 +10,7 @@ class Category extends Model
 {
     protected $fillable = [
         'user_id',
+        'parent_id',
         'name',
         'slug',
         'category_type',
@@ -29,6 +30,16 @@ class Category extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function parent(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'parent_id');
+    }
+
+    public function children(): HasMany
+    {
+        return $this->hasMany(self::class, 'parent_id');
     }
 
     public function splits(): HasMany

@@ -21,6 +21,11 @@ const router = createRouter({
       component: () => import('../views/AnalysisView.vue'),
     },
     {
+      path: '/analysis/categories/:categoryId',
+      name: 'category-drilldown',
+      component: () => import('../views/CategoryDrilldownView.vue'),
+    },
+    {
       path: '/categories',
       name: 'categories',
       component: () => import('../views/CategoriesView.vue'),

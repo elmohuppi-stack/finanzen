@@ -25,6 +25,7 @@ class CategoryRuleController extends Controller
             ->map(fn(Category $category): array => [
                 'id' => $category->id,
                 'name' => $category->name,
+                'parent_id' => $category->parent_id,
                 'category_type' => $category->category_type,
                 'color' => $category->color,
                 'is_system' => $category->is_system,
