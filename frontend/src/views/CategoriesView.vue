@@ -224,6 +224,18 @@ const filteredRules = computed(() => {
   })
 })
 
+const categoryNameById = computed(() => new Map(categories.value.map((category) => [category.id, category.name])))
+
+function parentNameOf(category: CategoryItem): string | null {
+  return category.parent_id ? (categoryNameById.value.get(category.parent_id) ?? null) : null
+}
+
+// Unterkategorien erscheinen in Auswahllisten mit ihrer Hauptkategorie davor.
+function categoryLabel(category: CategoryItem): string {
+  const parentName = parentNameOf(category)
+  return parentName ? `${parentName} › ${category.name}` : category.name
+}
+
 const selectedRuleCategory = computed(
   () =>
     categories.value.find((category) => String(category.id) === selectedRuleCategoryId.value) ??
@@ -1340,7 +1352,12 @@ watch(
                   <button class="category-card__main" type="button" @click="openCategory(category)">
                     <div>
                       <strong>{{ category.name }}</strong>
-                      <p>{{ formatCategoryType(category.category_type) }}</p>
+                      <p>
+                        {{ formatCategoryType(category.category_type) }}
+                        <template v-if="parentNameOf(category)">
+                          · Unterkategorie von {{ parentNameOf(category) }}
+                        </template>
+                      </p>
                     </div>
                     <span>{{ category.ruleCount }} Regeln</span>
                   </button>
@@ -1396,7 +1413,7 @@ watch(
                     :key="category.id"
                     :value="String(category.id)"
                   >
-                    {{ category.name }}
+                    {{ categoryLabel(category) }}
                   </option>
                 </select>
               </label>
@@ -1560,7 +1577,7 @@ watch(
                     :key="category.id"
                     :value="String(category.id)"
                   >
-                    {{ category.name }} · {{ formatCategoryType(category.category_type) }}
+                    {{ categoryLabel(category) }} · {{ formatCategoryType(category.category_type) }}
                   </option>
                 </select>
               </label>
