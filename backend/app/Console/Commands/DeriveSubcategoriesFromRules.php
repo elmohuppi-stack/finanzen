@@ -29,7 +29,7 @@ class DeriveSubcategoriesFromRules extends Command
             ->with('category')
             ->whereNotNull('name')
             ->where('name', '!=', '')
-            ->whereHas('category', fn($query) => $query->whereNull('parent_id'))
+            ->whereHas('category', fn($query) => $query->whereNull('parent_id')->where('category_type', '!=', 'transfer'))
             ->orderBy('user_id')
             ->get();
 

@@ -186,6 +186,28 @@ class CategoryAnalysisApiTest extends TestCase
         $this->assertSame($child->id, TransactionSplit::query()->where('category_rule_id', $rule->id)->value('category_id'));
     }
 
+    public function test_derive_command_skips_transfer_categories(): void
+    {
+        [$user, , $mobility] = $this->seedAnalysisData();
+
+        $transfer = $this->systemCategory('Interner Transfer', 'transfer');
+
+        CategoryRule::query()->create([
+            'user_id' => $user->id,
+            'category_id' => $transfer->id,
+            'name' => 'Interner Transfer',
+            'pattern' => 'umbuchung',
+            'match_field' => 'both',
+            'priority' => 100,
+            'is_active' => true,
+        ]);
+
+        $this->artisan('categories:derive-from-rules', ['--apply' => true])->assertSuccessful();
+
+        $this->assertDatabaseMissing('categories', ['name' => 'Interner Transfer', 'parent_id' => $transfer->id]);
+        $this->assertDatabaseMissing('categories', ['user_id' => $user->id, 'name' => 'Interner Transfer']);
+    }
+
     /**
      * @return array{0: User, 1: Account, 2: Category, 3: Category, 4: Category, 5: Category}
      */
