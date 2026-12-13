@@ -104,6 +104,8 @@ const selectedYear = ref(new Date().getFullYear())
 const selectedDateFrom = ref('')
 const selectedDateTo = ref('')
 const selectedCategory = ref<string | null>(null)
+const detailSortKey = ref<'date' | 'amount'>('date')
+const detailSortDirection = ref<'asc' | 'desc'>('desc')
 const analysisResponseCache = new Map<string, DashboardResponse>()
 
 const availableMonths = computed(() => dashboard.value?.filters.available_months ?? [])
@@ -257,12 +259,40 @@ const selectedCategoryTransactions = computed(() => {
         ((entry.type === 'income' && amount > 0) || (entry.type === 'expense' && amount < 0))
       )
     })
-    .sort((left, right) =>
-      `${right.booking_date ?? ''}-${right.id}`.localeCompare(
-        `${left.booking_date ?? ''}-${left.id}`,
-      ),
-    )
+    .sort((left, right) => {
+      const direction = detailSortDirection.value === 'desc' ? -1 : 1
+
+      if (detailSortKey.value === 'amount') {
+        const difference = getAbsoluteAmount(left) - getAbsoluteAmount(right)
+
+        if (difference !== 0) {
+          return direction * difference
+        }
+      } else {
+        const dateDifference = (left.booking_date ?? '').localeCompare(right.booking_date ?? '')
+
+        if (dateDifference !== 0) {
+          return direction * dateDifference
+        }
+      }
+
+      return direction * (left.id - right.id)
+    })
 })
+
+function getAbsoluteAmount(transaction: TransactionItem) {
+  return Math.abs(Number(transaction.cashflow_amount ?? transaction.amount))
+}
+
+function setDetailSort(key: 'date' | 'amount') {
+  if (detailSortKey.value === key) {
+    detailSortDirection.value = detailSortDirection.value === 'desc' ? 'asc' : 'desc'
+    return
+  }
+
+  detailSortKey.value = key
+  detailSortDirection.value = 'desc'
+}
 
 function formatMoney(amount: number | string, currency = 'EUR') {
   return new Intl.NumberFormat('de-DE', {
@@ -988,6 +1018,27 @@ watch(
                 {{ selectedCategoryTransactions.length }} Buchungen im gewählten Zeitraum
               </p>
 
+              <div class="detail-sort" role="group" aria-label="Buchungen sortieren">
+                <button
+                  type="button"
+                  class="filter-button"
+                  :class="{ active: detailSortKey === 'date' }"
+                  :aria-pressed="detailSortKey === 'date'"
+                  @click="setDetailSort('date')"
+                >
+                  Datum{{ detailSortKey === 'date' ? (detailSortDirection === 'desc' ? ' ↓' : ' ↑') : '' }}
+                </button>
+                <button
+                  type="button"
+                  class="filter-button"
+                  :class="{ active: detailSortKey === 'amount' }"
+                  :aria-pressed="detailSortKey === 'amount'"
+                  @click="setDetailSort('amount')"
+                >
+                  Betrag{{ detailSortKey === 'amount' ? (detailSortDirection === 'desc' ? ' ↓' : ' ↑') : '' }}
+                </button>
+              </div>
+
               <div v-if="isUncategorizedSelected" class="quick-tip">
                 <strong>Unkategorisierte Buchungen kompakt bereinigen</strong>
                 <p>
@@ -1609,6 +1660,17 @@ select {
 
 .transaction-item__header strong {
   min-width: 0;
+}
+
+.detail-sort {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.detail-sort .filter-button {
+  padding: 0.4rem 0.7rem;
+  font-size: 0.85rem;
 }
 
 .transaction-category-chip {
